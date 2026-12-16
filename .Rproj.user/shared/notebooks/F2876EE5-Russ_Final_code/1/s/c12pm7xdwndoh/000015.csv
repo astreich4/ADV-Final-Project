@@ -1,0 +1,6 @@
+"0","combined_df <- combined_df %>%"
+"0","  mutate("
+"0","    pct_poor      = B13004_2 / B13004_1,  # under 1.00"
+"0","    pct_struggling    = B13004_4 / B13004_1,  # under 2.00"
+"0","    pct_ok  = B13004_5 / B13004_1   # 2.00 and over"
+"0","  )"

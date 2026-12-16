@@ -1,0 +1,5 @@
+"0","ggplot(combined_df, aes(x = Park_Type, y = pct_under2)) +"
+"0","  geom_jitter(width = 0.2, alpha = 0.5, color = ""#AE9142"") +"
+"0","  stat_summary(fun = median, geom = ""point"", shape = 18, size = 4, color = ""#0C2340"") +"
+"0","  scale_y_continuous(labels = scales::percent) +"
+"0","  labs(x = ""Park type"", y = ""Share of population under 2.00 x poverty level"")"

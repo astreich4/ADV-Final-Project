@@ -26,6 +26,7 @@ abandoned_property_parcels_data <- load_abandoned_property_parcels_data()
 parks_data <- load_parks_data()
 census_data <- load_census_data()
 grouped_percentage <- make_grouped_percentage(parks_data, census_data)
+share_of_parks<-make_share_parks(combined_df)
 
 #define colors:
 group_colors <- c("Doing poorly" = "#AE9142",
@@ -54,8 +55,18 @@ ui <- fluidPage(
                   inline = TRUE
                 ),
                 
-                plotOutput("park_pop_plot")
-              )), 
+                plotOutput("park_pop_plot"),
+                plotOutput("share_parks"),
+                card(
+                  full_screen = TRUE,
+                  card_header("Park features by income group"),
+                  selectInput("features", "Features",
+                              choices  = list("Recreation" = recreation_cols, "Athletic" = athletic_cols),
+                              selected = recreation_cols,
+                              multiple = TRUE),
+                  plotOutput("breakdown_plot")
+                )
+              )) 
   ), 
   id = "tab"
   
@@ -93,6 +104,29 @@ server <- function(input, output) {
         labs(x = "Park type", y = "Median share of population", color = NULL) +
         theme(axis.text.x = element_text(angle = 45, hjust = 1))
     })
+    output$share_parks <- renderPlot({share_of_parks|>
+        ggplot(aes(x = group, fill = Park_Type)) +
+        geom_bar(position = "fill") +
+        scale_y_continuous(labels = scales::percent) +
+        labs(x = "Dominant group in the area", y = "Share of parks", fill = "Park type")
+    })
+    breakdown_data <- reactive({
+      req(input$features)
+      make_breakdown(combined_df, input$features)
+    })
+    output$breakdown_plot <- renderPlot({
+      ggplot(breakdown_data(), aes(x = group, y = pct_with_feature, fill = group)) +
+        geom_col() +
+        facet_wrap(~ feature) +
+        scale_y_continuous(labels = scales::percent) +
+        scale_fill_manual(values = c("Doing poorly" = "#AE9142",
+                                     "Struggling"   = "#8A8D8F",
+                                     "Doing ok"     = "#0C2340")) +
+        labs(x = "Dominant group in the area", y = "Share of parks with this feature") +
+        theme(legend.position = "right",
+              axis.text.x = element_text(angle = 45, hjust = 1))
+    })
+}
     
     output$park_pop_plot <- renderPlot({
       req(input$poverty_level)
@@ -167,10 +201,7 @@ server <- function(input, output) {
           options = layersControlOptions(collapsed = FALSE)
         )
     })
-    
-    
-    
-}
+
 
 # Run the application 
 shinyApp(ui = ui, server = server)

@@ -1,0 +1,4 @@
+"0","combined_df <- combined_df |>"
+"0","  mutate(Athletic_Feature = as.integer("
+"0","    rowSums(across(all_of(recreation_col), ~ .x > 0), na.rm = TRUE) > 0"
+"0","  ))"

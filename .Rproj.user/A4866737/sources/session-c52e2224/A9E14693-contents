@@ -1,0 +1,228 @@
+---
+title: "Untitled"
+format: html
+editor: visual
+---
+
+## Russ Code
+
+You can add options to executable code like this
+
+```{r}
+library(tidyverse)
+library(dplyr)
+library(ggplot2)
+library(sf)
+library(here)
+```
+
+```{r}
+here()   
+list.files(here("data"))  
+```
+
+```{r}
+parks<-read.csv(here("data", "Parks_locations_and_Features.csv"))
+```
+
+```{r}
+census<-st_read(here("data/2020_CensusData","2020_CensusData.shp"))
+```
+
+```{r}
+#census_df <- st_drop_geometry(census)
+```
+
+```{r}
+park_type_bar<-ggplot(parks, aes(x = parks$Park_Type)) +
+  geom_bar(fill = "#0C2340") +
+  labs(x = "Park Types", y = "Count") + 
+  scale_x_discrete(labels = scales::label_wrap(10))
+```
+
+```{r}
+park_type_bar<-ggplot(parks, aes(x = parks$Park_Type)) +
+  geom_bar(fill = "#0C2340") +
+  labs(x = "Park Types", y = "Count") + 
+  scale_x_discrete(labels = scales::label_wrap(10))
+
+park_type_bar
+```
+
+```{r}
+parks_sf <- st_as_sf(parks, coords = c("Lon", "Lat"), crs = 4326)
+```
+
+```{r}
+parks_sf <- st_transform(parks_sf, st_crs(census))
+```
+
+```{r}
+combined <- st_join(parks_sf, census, join = st_within)
+```
+
+```{r}
+nrow(parks_sf)
+nrow(combined)
+```
+
+```{r}
+combined_df <- st_drop_geometry(combined)
+
+```
+
+```{r}
+combined_df <- combined_df |>
+  filter(B13004_1 > 0) |>
+  mutate(
+    pct_poor       = B13004_2 / B13004_1,  # under 1.00
+    pct_struggling = B13004_3 / B13004_1,  # 1.00 to 1.99
+    pct_doing_ok   = B13004_5 / B13004_1   # 2.00 and over
+  )
+```
+
+```{r}
+ggplot(combined_df, aes(x = Park_Type, y = pct_struggling)) +
+  geom_jitter(width = 0.2, alpha = 0.5, color = "#AE9142") +
+  stat_summary(fun = median, geom = "point", shape = 18, size = 4, color = "#0C2340") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Park type", y = "Struggling Share of the Population") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+combined_df |>
+  pivot_longer(c(pct_poor, pct_struggling, pct_doing_ok),
+               names_to = "group", values_to = "share") |>
+  mutate(group = factor(group,
+    levels = c("pct_poor", "pct_struggling", "pct_doing_ok"),
+    labels = c("Doing poorly", "Struggling", "Doing ok"))) |>
+  group_by(Park_Type, group) |>
+  summarise(median_share = median(share, na.rm = TRUE), .groups = "drop") |>
+  ggplot(aes(x = Park_Type, y = median_share, color = group)) +
+  geom_point(size = 4) +
+  scale_color_manual(values = c("Doing poorly" = "#AE9142",
+                                "Struggling" = "#8A8D8F",
+                                "Doing ok" = "#0C2340")) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Park type", y = "Median share of population", color = NULL) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+long_df <- combined_df %>%
+  pivot_longer(c(pct_poor, pct_struggling, pct_ok),
+               names_to = "group", values_to = "share") %>%
+  mutate(group = factor(group,
+    levels = c("pct_poor", "pct_struggling", "pct_ok"),
+    labels = c("Doing poorly", "Struggling", "Doing ok")))
+
+ggplot(long_df, aes(x = Park_Type, y = share)) +
+  geom_jitter(width = 0.2, alpha = 0.5, color = "#AE9142") +
+  stat_summary(fun = median, geom = "point", shape = 18, size = 4, color = "#0C2340") +
+  facet_wrap(~ group) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Park type", y = "Share of population") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+combined_df %>%
+  mutate(group = c("Doing poorly", "Struggling", "Doing ok")[
+    max.col(cbind(B13004_2, B13004_3, B13004_5), ties.method = "first")]) %>%
+  ggplot(aes(x = group, fill = Park_Type)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Dominant group in the area", y = "Share of parks", fill = "Park type")
+```
+
+```{r}
+athletic_col <- c("Aqua_Feat__Pool","Ballfield","Basketball","Complex__Tennis","Disk_Golf","Driving_Range","Hockey__Ice","Multiuse_Court","Tennis","Volleyball")
+```
+
+```{r}
+recreation_col<-c("Playground__Local","Picnic_Grounds","Playground__Destination","Aqua_Feat__Spray","Public_Art","Garden__Community", "Garden__Display","Loop_Walk","MP_Field__Large","MP_Field__Small","Natural_Area","Open_Turf","Open_Water","Water_Access__General","Water_Feature")
+```
+
+```{r}
+combined_df <- combined_df |>
+  mutate(Recreation_Feature = as.integer(
+    rowSums(across(all_of(recreation_col), ~ .x > 0), na.rm = TRUE) > 0
+  ))
+```
+
+```{r}
+combined_df <- combined_df |>
+  mutate(Athletic_Feature = as.integer(
+    rowSums(across(all_of(recreation_col), ~ .x > 0), na.rm = TRUE) > 0
+  ))
+```
+
+```{r}
+combined_df |>
+  mutate(group = c("Doing poorly", "Struggling", "Doing ok")[
+    max.col(cbind(B13004_2, B13004_3, B13004_4, B13004_5), ties.method = "first")]) |>
+  mutate(group = factor(group, levels = c("Doing poorly", "Struggling", "Doing ok"))) |>
+  ggplot(aes(x = group, fill = factor(Athletic_Feature))) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  scale_fill_manual(values = c("0" = "#AE9142", "1" = "#0C2340"),
+                    labels = c("No athletic feature", "Has athletic feature")) +
+  labs(x = "Dominant group in the area", y = "Share of parks", fill = NULL)
+```
+
+```{r}
+
+```
+
+```{r}
+combined_df <- combined_df |>
+  mutate(Recreation_Feature = as.integer(
+    rowSums(across(all_of(recreation_col), ~ .x > 0), na.rm = TRUE) > 0
+  ))
+```
+
+```{r}
+combined_df |>
+  mutate(group = c("Doing poorly", "Struggling", "Doing ok")[
+    max.col(cbind(B13004_2, B13004_3, B13004_5), ties.method = "first")]) |>
+  mutate(group = factor(group, levels = c("Doing poorly", "Struggling", "Doing ok"))) |>
+  ggplot(aes(x = group, fill = factor(Recreation_Feature))) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  scale_fill_manual(values = c("0" = "#AE9142", "1" = "#0C2340"),
+                    labels = c("Has no Recreation feature", "Has Recration feature")) +
+  labs(x = "Dominant group in the area", y = "Share of parks", fill = NULL)
+```
+
+```{r}
+
+```
+
+```{r}
+breakdown <- combined_df |>
+  mutate(group = c("Doing poorly", "Struggling", "Doing ok")[
+    max.col(cbind(B13004_2, B13004_3, B13004_5), ties.method = "first")]) |>
+  mutate(group = factor(group, levels = c("Doing poorly", "Struggling", "Doing ok"))) |>
+  pivot_longer(all_of(recreation_col), names_to = "feature", values_to = "count") |>
+  group_by(group, feature) |>
+  summarise(pct_with_feature = mean(count > 0, na.rm = TRUE), .groups = "drop")
+
+ggplot(breakdown, aes(x = group, y = pct_with_feature, fill = group)) +
+  geom_col() +
+  facet_wrap(~ feature) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_fill_manual(values = c("Doing poorly" = "#AE9142",
+                               "Struggling" = "#8A8D8F",
+                               "Doing ok" = "#0C2340")) +
+  labs(x = "Dominant group in the area", y = "Share of parks with this feature") +
+  theme(legend.position = "none",
+        axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+ggplot(breakdown, aes(x = group, y = feature, fill = pct_with_feature)) +
+  geom_tile() +
+  geom_text(aes(label = scales::percent(pct_with_feature, accuracy = 1)), color = "white") +
+  scale_fill_gradient(low = "#AE9142", high = "#0C2340", labels = scales::percent) +
+  labs(x = "Dominant group in the area", y = NULL, fill = "Share of parks")
+```

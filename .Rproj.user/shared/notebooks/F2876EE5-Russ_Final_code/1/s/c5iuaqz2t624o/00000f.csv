@@ -1,0 +1,7 @@
+"0","combined_df %>%"
+"0","  mutate(group = c(""Doing poorly"", ""Struggling"", ""Doing ok"")["
+"0","    max.col(cbind(B13004_2, B13004_3, B13004_5), ties.method = ""first"")]) %>%"
+"0","  ggplot(aes(x = group, fill = Park_Type)) +"
+"0","  geom_bar(position = ""fill"") +"
+"0","  scale_y_continuous(labels = scales::percent) +"
+"0","  labs(x = ""Dominant group in the area"", y = ""Share of parks"", fill = ""Park type"")"

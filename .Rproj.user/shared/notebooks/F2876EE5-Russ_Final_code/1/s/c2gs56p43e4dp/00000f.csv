@@ -1,0 +1,5 @@
+"0","ggplot(breakdown, aes(x = group, y = feature, fill = pct_with_feature)) +"
+"0","  geom_tile() +"
+"0","  geom_text(aes(label = scales::percent(pct_with_feature, accuracy = 1)), color = ""white"") +"
+"0","  scale_fill_gradient(low = ""#AE9142"", high = ""#0C2340"", labels = scales::percent) +"
+"0","  labs(x = ""Dominant group in the area"", y = NULL, fill = ""Share of parks"")"

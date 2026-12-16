@@ -1,0 +1,4 @@
+"0","ggplot(parks, aes(x = parks$Park_Type)) +"
+"0","  geom_bar(fill = ""#0C2340"") +"
+"0","  labs(x = ""Park Types"", y = ""Count"") + "
+"0","  scale_x_discrete(labels = scales::label_wrap(10))"
