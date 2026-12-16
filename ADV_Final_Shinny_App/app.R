@@ -9,37 +9,201 @@
 
 library(shiny)
 library(bslib)
+library(tidyverse)
+library(leaflet)
+library(leaflet.extras)
+library(sf)
 
-content_A <- sidebarLayout(sidebarPanel(
-  sliderInput("bins",
-              "Number of bins:",
-              min = 1,
-              max = 50,
-              value = 30)
-),
+#define files with functions
+# source("base_R/load_data_for_map.R")
+# source("base_R/load_data_for_graphs.R")
+# source("base_R/pre_process_for_graphs.R")
 
-# Show a plot of the generated distribution
-mainPanel(
-  plotOutput("distPlot")
-))
+########## DANIEL: LOCAL FILE PATHS ##########
+# find the base_R folder (works from the app folder or the repo root)
+base_r_path <- if (dir.exists('base_R')) 'base_R' else 'ADV_Final_Shinny_App/base_R'
+
+source(file.path(base_r_path, 'load_data_for_map.R'))
+source(file.path(base_r_path, 'load_data_for_graphs.R'))
+source(file.path(base_r_path, 'pre_process_for_graphs.R'))
+########## END DANIEL ##########
+
+#load in data
+crime_data <- load_crime_data()
+street_lights_data <- load_street_lights_data()
+parks_data <- load_parks_data()
+abandoned_property_parcels_data <- load_abandoned_property_parcels_data()
+parks_data <- load_parks_data()
+census_data <- load_census_data()
+
+####### DANIEL ADDS
+district_data <- load_district_data()
+grouped_percentage <- make_grouped_percentage(parks_data, census_data)
+
+########## DANIEL: CRIME DATA PREP 
+
+# fix district polygons
+districts_map <-
+  district_data |>
+  st_make_valid() |>
+  st_transform(4326)
+
+# create popup text
+districts_map$popup <- paste('<b>District:</b> ', districts_map$Dist, ' (', districts_map$Num, ')<br>',
+                             '<b>Council Member:</b> ', districts_map$Council_Me, sep = '')
+
+# create spatial df of crimes, add month and district
+crime.spatial <-
+  crime_data |>
+  mutate(crime_month = floor_date(as.Date(date), 'month')) |>
+  st_as_sf(coords = c('lon', 'lat')) |>
+  st_set_crs(value = 4326) |>
+  st_join(districts_map |> select(Num, Council_Me)) |>
+  mutate(District = ifelse(is.na(Num), 'Outside districts',
+                           paste('District ', Num, ' (', Council_Me, ')', sep = '')))
+
+# create df without geometry for counting
+crime_df <-
+  crime.spatial |>
+  st_drop_geometry()
+
+# store list of months for sliders
+months_list <- sort(unique(crime_df$crime_month))
+
+# count crimes per month for line chart
+monthly_crime_counts <-
+  crime_df |>
+  count(crime_month, name = 'incidents')
+
+# count crimes per district per month for monthly table
+district_monthly_tbl <-
+  crime_df |>
+  count(crime_month, District, name = 'Incidents') |>
+  group_by(crime_month) |>
+  mutate(`% of Month` = round(100 * Incidents / sum(Incidents), 1)) |>
+  ungroup() |>
+  arrange(desc(Incidents), District)
+
+# calculate stats per district for summary table
+district_summary_tbl <-
+  crime_df |>
+  count(District, crime_month) |>
+  complete(District, crime_month, fill = list(n = 0)) |>  # count missing months as 0
+  group_by(District) |>
+  summarise(
+    `Total Incidents` = sum(n),
+    `% of Total`      = round(100 * sum(n)/nrow(crime_df), 2),
+    `Mean / Mo`       = round(mean(n), 2),
+    `Median / Mo`     = round(median(n), 1),
+    `Min / Mo`        = min(n),
+    `Max / Mo`        = max(n)
+  ) |>
+  arrange(desc(`Total Incidents`))
+
+########## DANIEL: HELPER FUNCTIONS (TAB B) ##########
+
+# create month slider, starting at first month
+month_slider <- function(id) {
+  slider <- sliderInput(id, 'Monthly Slider (YYYY-MM):',
+                        min = 0, max = length(months_list) - 1, value = 0, step = 1,
+                        width = '100%')
+
+  # add YYYY-MM labels (children[[2]] is the slider, children[[1]] is its title)
+  slider$children[[2]]$attribs$`data-values` <- paste(format(months_list, '%Y-%m'), collapse = ',')
+
+  # add space so first and last labels are not cut off
+  div(style = 'padding: 0 20px;', slider)
+}
+
+# add heatmap and points for one month of crimes
+add_crime_layers <- function(map, month_data) {
+  map |>
+    addHeatmap(data = month_data,
+               radius = 22, blur = 14, minOpacity = 0.45, max = 0.6, group = 'Crime Heatmap') |>
+    addCircleMarkers(data = month_data,
+                     color = 'black', weight = 1, fillOpacity = 0.85, radius = 4, group = 'Crime Points')
+}
+########## END DANIEL ##########
+
+#define colors:
+group_colors <- c("Doing poorly" = "#AE9142",
+                  "Struggling"   = "#8A8D8F",
+                  "Doing ok"     = "#0C2340")
+
 
 # Define UI for application that draws a histogram
 ui <- fluidPage(
-  navset_tab( 
-    nav_panel("A", content_A), 
-    nav_panel("B", "Page B content"), 
-    nav_panel("C", "Page C content"), 
-  ), 
-  id = "tab"
-  
+  titlePanel("South Bend Through Data", windowTitle = "South Bend Data Dashboard"),
+  navset_tab(
+    
+    ########## DANIEL MOVED THIS LINE HERE
+    id = 'tab',
+    ########## END DANIEL
+    
+    nav_panel("A", 
+              h2("South Bend Map"),
+              leafletOutput("leafMapOne", height = "600px")),
+    
+    ########## DANIEL TAB B 
+    nav_panel('B',
+      h2('Crime Data Exploration'),
+      h3('Crime Heatmap by Month'),
+
+      # slider and incident count
+      card(
+        card_header('Time Period Controls'),
+        month_slider('crime_month_slider'),
+        textOutput('month_count_label')
+      ),
+
+      # map
+      leafletOutput('leafMapCrimePeriods', height = '600px'),
+
+      # line chart
+      card(
+        card_header('Monthly Crime Trend'),
+        plotOutput('crime_month_line')
+      ),
+
+      # district table and second slider so user doesnt have to scroll
+      # to the top to change month
+      card(
+        card_header('District Crime Summary Table'),
+        radioButtons('district_table_mode', 'Table View:',
+                     choices = c('District Summary Stats' = 'summary',
+                                 'Districts Crime Monthly' = 'monthly'),
+                     inline = TRUE),
+        tableOutput('district_crime_table'),
+        month_slider('crime_month_slider_bottom')
+      )
+    ),
+    ########## END DANIEL ##########
+    
+    
+    
+    nav_panel("C", h2("Interesting Plots"),
+              plotOutput(outputId = "parks_bar"),
+              plotOutput("parks_pop_scatter"),
+              card(
+                card_header("Test"),
+                checkboxGroupInput(
+                  inputId = "poverty_level",
+                  label = "Select poverty level:",
+                  choices = names(group_colors),
+                  selected = names(group_colors),
+                  inline = TRUE
+                ),
+                
+                plotOutput("park_pop_plot")
+              ))
+  )
 )
-
-
+  
 
 
 
 # Define server logic required to draw a histogram
-server <- function(input, output) {
+server <- function(input, output, session) {
 
     output$distPlot <- renderPlot({
         # generate bins based on input$bins from ui.R
@@ -51,7 +215,187 @@ server <- function(input, output) {
              xlab = 'Waiting time to next eruption (in mins)',
              main = 'Histogram of waiting times')
     })
+    
+    output$parks_bar <- renderPlot({ggplot(parks_data, aes(x = parks$Park_Type)) +
+      geom_bar(fill = "#0C2340") +
+      labs(x = "Park Types", y = "Count") + 
+      scale_x_discrete(labels = scales::label_wrap(10))
+      })
+    
+    output$parks_pop_scatter <- renderPlot({ grouped_percentage %>%
+      ggplot(aes(x = Park_Type, y = median_share, color = group)) +
+        geom_point(size = 4) +
+        scale_color_manual(values = c("Doing poorly" = "#AE9142",
+                                      "Struggling" = "#8A8D8F",
+                                      "Doing ok" = "#0C2340")) +
+        scale_y_continuous(labels = scales::percent) +
+        labs(x = "Park type", y = "Median share of population", color = NULL) +
+        theme(axis.text.x = element_text(angle = 45, hjust = 1))
+    })
+    
+    output$park_pop_plot <- renderPlot({
+      req(input$poverty_level)
+      
+      plot_park_pop(
+        combined_df,
+        selected_groups = input$poverty_level
+      )
+    })
+    
+    output$leafMapOne <- renderLeaflet({
+      leaflet() %>%
+        addTiles() %>%
+        addHeatmap(
+          data = crime_data,
+          lng = ~lon,
+          lat = ~lat,
+          radius = 10,
+          blur = 5,
+          group = "Crime Data"
+        ) %>%
+        addCircles(
+          data = street_lights_data,
+          lng = ~Lon,
+          lat = ~Lat,
+          radius = 2,
+          fillColor = "orange",
+          fillOpacity = 1,
+          stroke = TRUE,
+          color = "black",
+          weight = 1,
+          opacity = 1,
+          group = "Street Lights Data",
+          highlightOptions = highlightOptions(
+            weight = 4,
+            color = "orange",
+            fillOpacity = 1,
+            bringToFront = TRUE
+          )
+        ) %>%
+        addAwesomeMarkers(
+          data = parks_data,
+          lng = ~Lon,
+          lat = ~Lat,
+          icon = awesomeIcons(
+            icon = "tree",
+            library = "fa",
+            markerColor = "green"
+          ),
+          popup = ~Park_Name,
+          group = "Parks Data"
+        ) %>%
+        addPolygons(
+          data = abandoned_property_parcels_data,
+          fillColor = "black",
+          fillOpacity = 0.85,
+          color = "white",
+          opacity = 1,
+          weight = 2,
+          stroke = TRUE,
+          popup = ~Structures,
+          group = "Abandoned Property Data",
+          highlightOptions = highlightOptions(
+            weight = 4,
+            color = "black",
+            fillOpacity = 1,
+            bringToFront = TRUE
+          )
+        ) %>%
+        addLayersControl(
+          overlayGroups = c("Crime Data", "Street Lights Data","Parks Data","Abandoned Property Data"),
+          options = layersControlOptions(collapsed = FALSE)
+        )
+    })
+
+    ########## DANIEL TAB B SERVER ITEMS
+
+    # keep the two sliders in sync
+    observeEvent(input$crime_month_slider, {
+      if (input$crime_month_slider != input$crime_month_slider_bottom) {
+        updateSliderInput(session, 'crime_month_slider_bottom', value = input$crime_month_slider)
+      }
+    })
+
+    observeEvent(input$crime_month_slider_bottom, {
+      if (input$crime_month_slider != input$crime_month_slider_bottom) {
+        updateSliderInput(session, 'crime_month_slider', value = input$crime_month_slider_bottom)
+      }
+    })
+
+    # get selected month. + 1 because slider starts at 0
+    selected_month <- reactive({
+      months_list[input$crime_month_slider + 1]
+    })
+
+    # get crimes in selected month
+    selected_crimes <- reactive({
+      crime.spatial |>
+        filter(crime_month == selected_month())
+    })
+
+    # display month and incident count above map
+    output$month_count_label <- renderText({
+      paste('Month: ', format(selected_month(), '%Y-%m'),
+            ' | Incidents: ', nrow(selected_crimes()), sep = '')
+    })
+
+    # generate Leaflet map
+    # isolate() prevents full reload when month changes
+    output$leafMapCrimePeriods <- renderLeaflet({
+      leaflet() |>
+        addTiles() |>
+        addPolygons(data = districts_map,
+                    popup = ~popup, label = ~paste('District', Num, '-', Council_Me),
+                    color = 'black', weight = 2.5, opacity = 0.95,
+                    fillColor = 'navy', fillOpacity = 0.05, group = 'Districts') |>
+        add_crime_layers(isolate(selected_crimes())) |>
+        addLayersControl(
+          overlayGroups = c('Districts', 'Crime Heatmap', 'Crime Points'),
+          options = layersControlOptions(collapsed = FALSE))
+    })
+
+    # update crimes when month changes, keep map zoom
+    observeEvent(selected_crimes(), {
+      leafletProxy('leafMapCrimePeriods') |>
+        clearGroup('Crime Heatmap') |>
+        clearGroup('Crime Points') |>
+        add_crime_layers(selected_crimes())
+    })
+
+    # create line chart, selected month in gold
+    output$crime_month_line <- renderPlot({
+      # get selected month
+      selected_row <-
+        monthly_crime_counts |>
+        filter(crime_month == selected_month())
+
+      # create plot
+      monthly_crime_counts |>
+        ggplot(aes(x = crime_month, y = incidents)) +
+          geom_line(color = 'navy', linewidth = 0.9) +
+          geom_point(color = 'navy', size = 1.8, alpha = 0.7) +
+          geom_vline(xintercept = selected_month(), color = 'gold', linetype = 'dashed', linewidth = 0.9) +
+          geom_point(data = selected_row, color = 'gold', size = 4) +
+          scale_x_date(date_breaks = '3 months', date_labels = '%Y-%m') +
+          labs(x = 'Month', y = 'Crime Incidents',
+               title = paste('Monthly Crime Incidents (Selected: ', format(selected_month(), '%Y-%m'), ')', sep = '')) +
+          theme(axis.text.x = element_text(angle = 45, hjust = 1))
+    })
+
+    # display selected district table
+    output$district_crime_table <- renderTable({
+      if (input$district_table_mode == 'summary') {
+        district_summary_tbl
+      } else {
+        district_monthly_tbl |>
+          filter(crime_month == selected_month()) |>
+          mutate(Month = format(crime_month, '%Y-%m')) |>
+          select(Month, District, Incidents, `% of Month`)
+      }
+    }, striped = TRUE)
+    ########## END DANIEL ##########
 }
+
 
 # Run the application 
 shinyApp(ui = ui, server = server)
