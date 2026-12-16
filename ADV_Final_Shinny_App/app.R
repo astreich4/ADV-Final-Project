@@ -14,6 +14,8 @@ library(leaflet.extras)
 
 #define files with functions
 source("base_R/load_data_for_map.R")
+source("base_R/load_data_for_graphs.R")
+source("base_R/pre_process_for_graphs.R")
 
 
 #load in data
@@ -21,6 +23,14 @@ crime_data <- load_crime_data()
 street_lights_data <- load_street_lights_data()
 parks_data <- load_parks_data()
 abandoned_property_parcels_data <- load_abandoned_property_parcels_data()
+parks_data <- load_parks_data()
+census_data <- load_census_data()
+grouped_percentage <- make_grouped_percentage(parks_data, census_data)
+
+#define colors:
+group_colors <- c("Doing poorly" = "#AE9142",
+                  "Struggling"   = "#8A8D8F",
+                  "Doing ok"     = "#0C2340")
 
 
 # Define UI for application that draws a histogram
@@ -31,7 +41,21 @@ ui <- fluidPage(
               h2("South Bend Map"),
               leafletOutput("leafMapOne", height = "600px")), 
     nav_panel("B", "Page B content"), 
-    nav_panel("C", "Page C content"), 
+    nav_panel("C", h2("Interesting Plots"),
+              plotOutput(outputId = "parks_bar"),
+              plotOutput("parks_pop_scatter"),
+              card(
+                card_header("Test"),
+                checkboxGroupInput(
+                  inputId = "poverty_level",
+                  label = "Select poverty level:",
+                  choices = names(group_colors),
+                  selected = names(group_colors),
+                  inline = TRUE
+                ),
+                
+                plotOutput("park_pop_plot")
+              )), 
   ), 
   id = "tab"
   
@@ -51,6 +75,32 @@ server <- function(input, output) {
         hist(x, breaks = bins, col = 'darkgray', border = 'white',
              xlab = 'Waiting time to next eruption (in mins)',
              main = 'Histogram of waiting times')
+    })
+    
+    output$parks_bar <- renderPlot({ggplot(parks_data, aes(x = parks$Park_Type)) +
+      geom_bar(fill = "#0C2340") +
+      labs(x = "Park Types", y = "Count") + 
+      scale_x_discrete(labels = scales::label_wrap(10))
+      })
+    
+    output$parks_pop_scatter <- renderPlot({ grouped_percentage %>%
+      ggplot(aes(x = Park_Type, y = median_share, color = group)) +
+        geom_point(size = 4) +
+        scale_color_manual(values = c("Doing poorly" = "#AE9142",
+                                      "Struggling" = "#8A8D8F",
+                                      "Doing ok" = "#0C2340")) +
+        scale_y_continuous(labels = scales::percent) +
+        labs(x = "Park type", y = "Median share of population", color = NULL) +
+        theme(axis.text.x = element_text(angle = 45, hjust = 1))
+    })
+    
+    output$park_pop_plot <- renderPlot({
+      req(input$poverty_level)
+      
+      plot_park_pop(
+        combined_df,
+        selected_groups = input$poverty_level
+      )
     })
     
     output$leafMapOne <- renderLeaflet({

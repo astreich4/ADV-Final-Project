@@ -18,15 +18,18 @@ library(here)
 
 ```{r}
 here()   
-list.files(here("data"))  
+setwd("/Users/adamstreich/Documents/NotreDame/Advanced_Data_Viz/ADV-Final-Project/ADV_Final_Shinny_App")
+here()
 ```
 
 ```{r}
-parks<-read.csv(here("data", "Parks_locations_and_Features.csv"))
+setwd("/Users/adamstreich/Documents/NotreDame/Advanced_Data_Viz/ADV-Final-Project/ADV_Final_Shinny_App")
+parks<-read.csv("./data/plf_SB.csv")
 ```
 
 ```{r}
-census<-st_read(here("data/2020_CensusData","2020_CensusData.shp"))
+setwd("/Users/adamstreich/Documents/NotreDame/Advanced_Data_Viz/ADV-Final-Project/ADV_Final_Shinny_App")
+census<-st_read("./data/2020_CensusData/2020_CensusData.shp")
 ```
 
 ```{r}
@@ -117,7 +120,7 @@ select_park_pop<-function(combined_df){
     summarise(median_share = median(share, na.rm = TRUE), .groups = "drop")
 }
 
-plot_park_pop<-function(combined_df,group) {make_park_population(df) |>
+plot_park_pop<-function(combined_df,group) {select_park_pop(combined_df) |>
     filter(group %in% groups) |>
     ggplot(aes(x = Park_Type, y = median_share, color = group)) +
     geom_point(size = 4) +
