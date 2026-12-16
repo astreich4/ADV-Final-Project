@@ -61,10 +61,17 @@ ui <- fluidPage(
                 card(
                   full_screen = TRUE,
                   card_header("Park features by income group"),
-                  selectInput("features", "Features",
-                              choices = feature_sets,
-                              selected = recreation_col,
-                              multiple = TRUE),
+                  selectizeInput(
+                    inputId = "features",
+                    label = "Features",
+                    choices = feature_sets,
+                    selected = recreation_col,
+                    multiple = TRUE,
+                    options = list(
+                      plugins = list("remove_button"),
+                      placeholder = "Select park features"
+                    )
+                  ),
                   plotOutput("breakdown_plot")
                 )
               )) 
@@ -98,9 +105,7 @@ server <- function(input, output) {
     output$parks_pop_scatter <- renderPlot({ grouped_percentage %>%
       ggplot(aes(x = Park_Type, y = median_share, color = group)) +
         geom_point(size = 4) +
-        scale_color_manual(values = c("Doing poorly" = "#AE9142",
-                                      "Struggling" = "#8A8D8F",
-                                      "Doing ok" = "#0C2340")) +
+        scale_color_manual(values = group_colors) +
         scale_y_continuous(labels = scales::percent) +
         labs(x = "Park type", y = "Median share of population", color = NULL) +
         theme(axis.text.x = element_text(angle = 45, hjust = 1))
@@ -120,9 +125,7 @@ server <- function(input, output) {
         geom_col() +
         facet_wrap(~ feature) +
         scale_y_continuous(labels = scales::percent) +
-        scale_fill_manual(values = c("Doing poorly" = "#AE9142",
-                                     "Struggling"   = "#8A8D8F",
-                                     "Doing ok"     = "#0C2340")) +
+        scale_fill_manual(values = group_colors) +
         labs(x = "Dominant group in the area", y = "Share of parks with this feature") +
         theme(legend.position = "right",
               axis.text.x = element_text(angle = 45, hjust = 1))
