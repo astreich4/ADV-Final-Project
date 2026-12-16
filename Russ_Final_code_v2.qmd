@@ -225,7 +225,7 @@ rec_breakdown <- combined_df |>
   group_by(group, feature) |>
   summarise(pct_with_feature = mean(replace_na(count, 0) > 0), .groups = "drop")
 
-rec_breakdown_plot<-ggplot(breakdown, aes(x = group, y = pct_with_feature, fill = group)) +
+rec_breakdown_plot<-ggplot(rec_breakdown, aes(x = group, y = pct_with_feature, fill = group)) +
   geom_col() +
   facet_wrap(~ feature) +
   scale_y_continuous(labels = scales::percent) +
@@ -233,7 +233,7 @@ rec_breakdown_plot<-ggplot(breakdown, aes(x = group, y = pct_with_feature, fill 
                                "Struggling" = "#8A8D8F",
                                "Doing ok" = "#0C2340")) +
   labs(x = "Dominant group in the area", y = "Share of parks with this feature") +
-  theme(legend.position = "none",
+  theme(legend.position = "right",
         axis.text.x = element_text(angle = 45, hjust = 1))
 rec_breakdown_plot
 ```
@@ -255,7 +255,7 @@ breakdown_plot<-ggplot(breakdown, aes(x = group, y = pct_with_feature, fill = gr
                                "Struggling" = "#8A8D8F",
                                "Doing ok" = "#0C2340")) +
   labs(x = "Dominant group in the area", y = "Share of parks with this feature") +
-  theme(legend.position = "none",
+  theme(legend.position = "right",
         axis.text.x = element_text(angle = 45, hjust = 1))
 breakdown_plot
 ```
