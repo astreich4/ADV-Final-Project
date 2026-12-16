@@ -42,7 +42,7 @@ ui <- fluidPage(
               h2("South Bend Map"),
               leafletOutput("leafMapOne", height = "600px")), 
     nav_panel("B", "Page B content"), 
-    nav_panel("C", h2("Interesting Plots"),
+    nav_panel("C", h2("Parks & Social Demographics"),
               plotOutput(outputId = "parks_bar"),
               plotOutput("parks_pop_scatter"),
               card(
@@ -61,8 +61,8 @@ ui <- fluidPage(
                   full_screen = TRUE,
                   card_header("Park features by income group"),
                   selectInput("features", "Features",
-                              choices  = list("Recreation" = recreation_cols, "Athletic" = athletic_cols),
-                              selected = recreation_cols,
+                              choices  = list("Recreation" = recreation_col, "Athletic" = athletic_col),
+                              selected = recreation_col,
                               multiple = TRUE),
                   plotOutput("breakdown_plot")
                 )
@@ -126,7 +126,7 @@ server <- function(input, output) {
         theme(legend.position = "right",
               axis.text.x = element_text(angle = 45, hjust = 1))
     })
-}
+
     
     output$park_pop_plot <- renderPlot({
       req(input$poverty_level)
@@ -201,7 +201,7 @@ server <- function(input, output) {
           options = layersControlOptions(collapsed = FALSE)
         )
     })
-
+}
 
 # Run the application 
 shinyApp(ui = ui, server = server)

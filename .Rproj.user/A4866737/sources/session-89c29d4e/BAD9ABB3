@@ -1,12 +1,12 @@
 {
-    "id": "CBF124CD",
-    "path": "~/Downloads/Data_Vis/final/Russ_Final_code.qmd",
-    "project_path": null,
+    "id": "BAD9ABB3",
+    "path": "~/Downloads/Data_Vis/final/ADV-Final-Project/Russ_Final_code_v2.qmd",
+    "project_path": "Russ_Final_code_v2.qmd",
     "type": "quarto_markdown",
     "hash": "0",
     "contents": "",
     "dirty": false,
-    "created": 1797288406601.0,
+    "created": 1797432907556.0,
     "source_on_save": false,
     "relative_order": 1,
     "properties": {
@@ -17,16 +17,17 @@
         "Source": "Source",
         "docOutlineVisible": "1",
         "rmdVisualCollapsedChunks": "",
-        "cursorPosition": "12,11",
+        "cursorPosition": "218,0",
         "scrollLine": "0",
-        "rmdVisualModeLocation": "4353:5446"
+        "rmdVisualModeLocation": "5024:2968",
+        "docOutlineSize": "76"
     },
     "folds": "",
-    "lastKnownWriteTime": 1797287028,
+    "lastKnownWriteTime": 1797391263,
     "encoding": "UTF-8",
     "collab_server": "",
     "source_window": "",
-    "last_content_update": 1797288411699,
+    "last_content_update": 1797391263,
     "read_only": false,
     "read_only_alternatives": []
 }

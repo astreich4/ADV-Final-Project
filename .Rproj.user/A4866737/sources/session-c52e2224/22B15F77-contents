@@ -52,10 +52,7 @@ make_share_parks<-function(x_df){
 }
 
 athletic_col <- c("Aqua_Feat__Pool","Ballfield","Basketball","Complex__Tennis","Disk_Golf","Driving_Range","Hockey__Ice","Multiuse_Court","Tennis","Volleyball")
-recreation_col<- c("Playground__Local","Picnic_Grounds","Playground__Destination","Aqua_Feat__Spray","Public_Art","Garden__Community", "Garden__Display","Loop_Walk","MP_Field__Large","MP_Field__Small","Natural_Area","Open_Turf","Open_Water","Water_Access__General","Water_Feature")
-
-recreation_cols <- c("Playgrounds", "Picnic_Shelters", "Trails")   # your real names
-athletic_cols   <- c("Baseball_Fields", "Tennis_Courts")           # your real names
+recreation_col<-c("Playground__Local","Picnic_Grounds","Playground__Destination","Aqua_Feat__Spray","Public_Art","Garden__Community", "Garden__Display","Loop_Walk","MP_Field__Large","MP_Field__Small","Natural_Area","Open_Turf","Open_Water","Water_Access__General","Water_Feature")
 
 combined_df <- combined_df |>
   mutate(Recreation_Feature = as.integer(
@@ -69,21 +66,24 @@ combined_df <- combined_df |>
 
 
 feature_sets <- list(
-  "Recreation" = recreation_cols,
-  "Athletic"   = athletic_cols
+  "Recreation" = recreation_col,
+  "Athletic"   = athletic_col
 )
 
-make_breakdown <- function(x_df, feature_cols) {
-  missing_cols <- setdiff(feature_cols, names(x_df))
+make_breakdown <- function(combined_df, feature_cols) {   
+  
+  missing_cols <- setdiff(feature_cols, names(combined_df))
   if (length(missing_cols) > 0) {
     stop("Columns not found in data: ", paste(missing_cols, collapse = ", "))
   }
   
-  x_df |>
+  combined_df |>
     mutate(group = c("Doing poorly", "Struggling", "Doing ok")[
       max.col(cbind(B13004_2, B13004_3, B13004_5), ties.method = "first")]) |>
     mutate(group = factor(group, levels = c("Doing poorly", "Struggling", "Doing ok"))) |>
     pivot_longer(all_of(feature_cols), names_to = "feature", values_to = "count") |>
     group_by(group, feature) |>
     summarise(pct_with_feature = mean(replace_na(count, 0) > 0), .groups = "drop")
-}
+  
+}                                                          
+
