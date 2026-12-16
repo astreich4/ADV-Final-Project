@@ -25,8 +25,9 @@ parks_data <- load_parks_data()
 abandoned_property_parcels_data <- load_abandoned_property_parcels_data()
 parks_data <- load_parks_data()
 census_data <- load_census_data()
-grouped_percentage <- make_grouped_percentage(parks_data, census_data)
-share_of_parks<-make_share_parks(combined_df)
+combined_df <- combine_parks_and_census(parks_data, census_data)
+grouped_percentage <- make_grouped_percentage(combined_df)
+share_of_parks <- make_share_parks(combined_df)
 
 #define colors:
 group_colors <- c("Doing poorly" = "#AE9142",
@@ -61,7 +62,7 @@ ui <- fluidPage(
                   full_screen = TRUE,
                   card_header("Park features by income group"),
                   selectInput("features", "Features",
-                              choices  = list("Recreation" = recreation_col, "Athletic" = athletic_col),
+                              choices = feature_sets,
                               selected = recreation_col,
                               multiple = TRUE),
                   plotOutput("breakdown_plot")
@@ -88,7 +89,7 @@ server <- function(input, output) {
              main = 'Histogram of waiting times')
     })
     
-    output$parks_bar <- renderPlot({ggplot(parks_data, aes(x = parks$Park_Type)) +
+    output$parks_bar <- renderPlot({ggplot(parks_data, aes(x = Park_Type)) +
       geom_bar(fill = "#0C2340") +
       labs(x = "Park Types", y = "Count") + 
       scale_x_discrete(labels = scales::label_wrap(10))
@@ -132,8 +133,9 @@ server <- function(input, output) {
       req(input$poverty_level)
       
       plot_park_pop(
-        combined_df,
-        selected_groups = input$poverty_level
+        grouped_percentage,
+        selected_groups = input$poverty_level,
+        group_colors = group_colors
       )
     })
     
