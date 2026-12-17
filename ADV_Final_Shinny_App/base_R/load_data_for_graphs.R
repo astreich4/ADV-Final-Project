@@ -16,4 +16,11 @@ load_census_data <- function(path = "./data/2020_CensusData/2020_CensusData.shp"
   
   st_read(path)
 }
-  
+
+load_district_data <- function(path = "./data/City_Council_Districts/City_Council_Districts.shp") {
+  if (!file.exists(path)) {
+    stop("District boundary file not found: ", path)
+  }
+
+  st_read(path)
+}
