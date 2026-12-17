@@ -22,6 +22,7 @@ data_path <- file.path(app_dir, "data")
 source(file.path(base_r_path, "load_data_for_map.R"))
 source(file.path(base_r_path, "load_data_for_graphs.R"))
 source(file.path(base_r_path, "pre_process_for_graphs.R"))
+source(file.path(base_r_path, "pre_process_data_for_map.R"))
 
 crime_data <- load_crime_data(file.path(data_path, "crime_SB.csv"))
 street_lights_data <- load_street_lights_data(file.path(data_path, "sl_SB.csv"))
@@ -29,12 +30,18 @@ parks_data <- load_parks_data(file.path(data_path, "plf_SB.csv"))
 abandoned_property_parcels_data <- load_abandoned_property_parcels_data(
   file.path(data_path, "Abandoned_Property_Parcels", "Abandoned_Property_Parcels.shp")
 )
+
+#Pre Processing
+crime_data <- filter_crime_data_to_sb(crime_data)
+
 census_data <- load_census_data(file.path(data_path, "2020_CensusData", "2020_CensusData.shp"))
 district_data <- load_district_data(file.path(data_path, "City_Council_Districts", "City_Council_Districts.shp"))
 combined_df <- combine_parks_and_census(parks_data, census_data)
 grouped_percentage <- make_grouped_percentage(combined_df)
 share_of_parks <- make_share_parks(combined_df)
 
+
+#the below could be split into the pre processing file if we had more time
 # fix district polygons
 districts_map <-
   district_data |>
@@ -121,81 +128,139 @@ group_colors <- c("Doing poorly" = "#AE9142",
                   "Doing ok"     = "#0C2340")
 
 
-# Define UI for application that draws a histogram
-ui <- fluidPage(
-  titlePanel("South Bend Through Data", windowTitle = "South Bend Data Dashboard"),
-  navset_tab(
-    id = "tab",
-    nav_panel("A", 
-              h2("South Bend Map"),
-              leafletOutput("leafMapOne", height = "600px")), 
-    nav_panel('B',
-      h2('Crime Data Exploration'),
-      h3('Crime Heatmap by Month'),
 
-      # slider and incident count
-      card(
-        card_header('Time Period Controls'),
-        month_slider('crime_month_slider'),
-        textOutput('month_count_label')
-      ),
-
-      # map
-      leafletOutput('leafMapCrimePeriods', height = '600px'),
-
-      # line chart
-      card(
-        card_header('Monthly Crime Trend'),
-        plotOutput('crime_month_line')
-      ),
-
-      # district table and second slider so user doesnt have to scroll
-      # to the top to change month
-      card(
-        card_header('District Crime Summary Table'),
-        radioButtons('district_table_mode', 'Table View:',
-                     choices = c('District Summary Stats' = 'summary',
-                                 'Districts Crime Monthly' = 'monthly'),
-                     inline = TRUE),
-        tableOutput('district_crime_table'),
-        month_slider('crime_month_slider_bottom')
-      )
-    ),
-    nav_panel("C", h2("Parks & Social Demographics"),
-              plotOutput(outputId = "parks_bar"),
-              plotOutput("parks_pop_scatter"),
-              card(
-                card_header("Test"),
-                checkboxGroupInput(
-                  inputId = "poverty_level",
-                  label = "Select poverty level:",
-                  choices = names(group_colors),
-                  selected = names(group_colors),
-                  inline = TRUE
-                ),
-                
-                plotOutput("park_pop_plot"),
-                plotOutput("share_parks"),
-                card(
-                  full_screen = TRUE,
-                  card_header("Park features by income group"),
-                  selectizeInput(
-                    inputId = "features",
-                    label = "Features",
-                    choices = feature_sets,
-                    selected = recreation_col,
-                    multiple = TRUE,
-                    options = list(
-                      plugins = list("remove_button"),
-                      placeholder = "Select park features"
-                    )
-                  ),
-                  plotOutput("breakdown_plot")
-                )
-              )) 
+tab_one_content <- card(
+  h2("The City at a Glance"),
+  
+  leafletOutput("leafMapOne", height = "600px"),
+  
+  tags$footer(
+    tags$hr(),
+    p("Designed by Adam Streich"),
+    style = "text-align: center; color: grey;"
   )
 )
 
+tab_two_content <- card(
+  h2('Crime Data Exploration'),
+  h3('Crime Heatmap by Month'),
+  
+  # slider and incident count
+  card(
+    card_header('Time Period Controls'),
+    month_slider('crime_month_slider'),
+    textOutput('month_count_label')
+  ),
+  
+  # map
+  leafletOutput('leafMapCrimePeriods', height = '600px'),
+  
+  # line chart
+  card(
+    card_header('Monthly Crime Trend'),
+    plotOutput('crime_month_line')
+  ),
+  
+  # district table and second slider so user doesnt have to scroll
+  # to the top to change month
+  card(
+    card_header('District Crime Summary Table'),
+    radioButtons('district_table_mode', 'Table View:',
+                 choices = c('District Summary Stats' = 'summary',
+                             'Districts Crime Monthly' = 'monthly'),
+                 inline = TRUE),
+    tableOutput('district_crime_table'),
+    month_slider('crime_month_slider_bottom')
+  )
+)
+
+
+tab_three_content <- card(
+  h2("Parks & Social Demographics"),
+  
+  card(
+    card_header(h2("Park Type Distribution")),
+    
+    plotOutput("parks_bar")
+  ),
+  
+  card(
+    card_header(h2("Population Share by Park Type")),
+    
+    plotOutput("parks_pop_scatter")
+  ),
+  
+  card(
+    card_header(h2("Park Types by Poverty Level")),
+    
+    checkboxGroupInput(
+      inputId = "poverty_level",
+      label = "Select poverty level:",
+      choices = names(group_colors),
+      selected = names(group_colors),
+      inline = TRUE
+    ),
+    
+    plotOutput("park_pop_plot")
+  ),
+  
+  card(
+    card_header(h2("Share of Parks by Income Group")),
+    
+    plotOutput("share_parks")
+  ),
+  
+  card(
+    card_header(h2("Park Features by Income Group")),
+    
+    selectizeInput(
+      inputId = "features",
+      label = "Features",
+      choices = feature_sets,
+      selected = recreation_col,
+      multiple = TRUE,
+      options = list(
+        plugins = list("remove_button"),
+        placeholder = "Select park features"
+      )
+    ),
+    
+    plotOutput("breakdown_plot")
+  ),
+  
+  tags$footer(
+    tags$hr(),
+    p("Designed by Russ Place"),
+    style = "text-align: center; color: grey;"
+  )
+)
+
+# Define tabbed UI 
+ui <- fluidPage(
+  titlePanel(
+    "South Bend Through Data",
+    windowTitle = "South Bend Data Dashboard"
+  ),
+  
+  navset_tab(
+    id = "tab",
+    
+    nav_panel(
+      "Map Overview",
+      tab_one_content
+    ),
+    
+    nav_panel(
+      "Crime Data",
+      tab_two_content
+    ),
+    
+    nav_panel(
+      "Plots and Graphs",
+      tab_three_content
+    )
+  )
+)
 
 
 # Define server logic required to draw a histogram
@@ -288,17 +353,25 @@ server <- function(input, output, session) {
             bringToFront = TRUE
           )
         ) %>%
-        addAwesomeMarkers(
+        addRectangles(
           data = parks_data,
-          lng = ~Lon,
-          lat = ~Lat,
-          icon = awesomeIcons(
-            icon = "tree",
-            library = "fa",
-            markerColor = "green"
-          ),
+          lng1 = ~Lon - 0.0004,
+          lat1 = ~Lat - 0.0003,
+          lng2 = ~Lon + 0.0004,
+          lat2 = ~Lat + 0.0003,
+          fillColor = "#14532D",
+          fillOpacity = 0.9,
+          color = "#052E16",
+          weight = 1.5,
+          opacity = 1,
           popup = ~Park_Name,
-          group = "Parks Data"
+          group = "Parks Data",
+          highlightOptions = highlightOptions(
+            weight = 3,
+            color = "white",
+            fillOpacity = 1,
+            bringToFront = TRUE
+          )
         ) %>%
         addPolygons(
           data = abandoned_property_parcels_data,
