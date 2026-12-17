@@ -7,6 +7,10 @@
 #    https://shiny.posit.co/
 #
 
+######
+# AI Disclosure: AI was used to help debug issues, integrate spacial components, and format code.
+######
+
 library(shiny)
 library(bslib)
 library(leaflet)
@@ -32,6 +36,16 @@ abandoned_property_parcels_data <- load_abandoned_property_parcels_data(
 )
 
 #Pre Processing
+crime_distances <- calculate_crime_distances(
+  crime_data,
+  street_lights_data,
+  abandoned_property_parcels_data
+)
+
+grouped_crime_distances <- group_crime_distances(
+  crime_distances
+)
+
 crime_data <- filter_crime_data_to_sb(crime_data)
 
 census_data <- load_census_data(file.path(data_path, "2020_CensusData", "2020_CensusData.shp"))
@@ -132,7 +146,49 @@ group_colors <- c("Doing poorly" = "#AE9142",
 tab_one_content <- card(
   h2("The City at a Glance"),
   
+  layout_columns(
+    col_widths = c(3, 3, 3, 3),
+    
+    value_box(
+      title = "Recorded Crimes",
+      value = format(nrow(crime_data), big.mark = ","),
+      theme = "danger"
+    ),
+    
+    value_box(
+      title = "Street Lights",
+      value = format(nrow(street_lights_data), big.mark = ","),
+      theme = "warning"
+    ),
+    
+    value_box(
+      title = "Public Parks",
+      value = nrow(parks_data),
+      theme = "success"
+    ),
+    
+    value_box(
+      title = "Abandoned Property Parcels",
+      value = nrow(abandoned_property_parcels_data),
+      theme = "primary"
+    )
+  ),
+  
   leafletOutput("leafMapOne", height = "600px"),
+  
+  layout_columns(
+    col_widths = c(6, 6),
+    
+    card(
+      card_header(h2("Crime Proximity to Street Lights")),
+      plotOutput("crime_light_distance")
+    ),
+    
+    card(
+      card_header(h2("Crime Proximity to Abandoned Properties")),
+      plotOutput("crime_parcel_distance")
+    )
+  ),
   
   tags$footer(
     tags$hr(),
@@ -171,12 +227,17 @@ tab_two_content <- card(
                  inline = TRUE),
     tableOutput('district_crime_table'),
     month_slider('crime_month_slider_bottom')
+  ),
+  tags$footer(
+    tags$hr(),
+    p("Designed by Daniel Soffera"),
+    style = "text-align: center; color: grey;"
   )
 )
 
 
 tab_three_content <- card(
-  h2("Parks & Social Demographics"),
+  h2("Parks & Economic Demographics"),
   
   card(
     card_header(h2("Park Type Distribution")),
@@ -246,17 +307,17 @@ ui <- fluidPage(
     id = "tab",
     
     nav_panel(
-      "Map Overview",
+      "City Overview",
       tab_one_content
     ),
     
     nav_panel(
-      "Crime Data",
+      "Crime Data Deep Dive",
       tab_two_content
     ),
     
     nav_panel(
-      "Plots and Graphs",
+      "Park Features and Economic Demographic Plots",
       tab_three_content
     )
   )
@@ -377,7 +438,7 @@ server <- function(input, output, session) {
           data = abandoned_property_parcels_data,
           fillColor = "black",
           fillOpacity = 0.85,
-          color = "white",
+          color = "black",
           opacity = 1,
           weight = 2,
           stroke = TRUE,
@@ -393,6 +454,56 @@ server <- function(input, output, session) {
         addLayersControl(
           overlayGroups = c("Crime Data", "Street Lights Data","Parks Data","Abandoned Property Data"),
           options = layersControlOptions(collapsed = FALSE)
+        ) %>%
+        addLegend(
+          position = "bottomright",
+          colors = c("orange", "#14532D", "black"),
+          labels = c(
+            "Street lights",
+            "Public parks",
+            "Abandoned properties"
+          ),
+          opacity = 1,
+          title = "Map Legend"
+        ) %>%
+        addScaleBar(
+          position = "bottomleft",
+          options = scaleBarOptions(
+            metric = TRUE,
+            imperial = TRUE
+          )
+        )
+    })
+    
+    output$crime_light_distance <- renderPlot({
+      grouped_crime_distances |>
+        filter(feature == "Street Lights") |>
+        ggplot(aes(x = distance_group, y = n)) +
+        geom_col(fill = "orange", color = "black", width = 0.75) +
+        scale_y_continuous(labels = scales::label_comma()) +
+        labs(
+          x = "Distance to nearest street light",
+          y = "Number of recorded crimes"
+        ) +
+        theme_minimal() +
+        theme(
+          axis.text.x = element_text(angle = 45, hjust = 1)
+        )
+    })
+    
+    output$crime_parcel_distance <- renderPlot({
+      grouped_crime_distances |>
+        filter(feature == "Abandoned Parcels") |>
+        ggplot(aes(x = distance_group, y = n)) +
+        geom_col(fill = "black", width = 0.75) +
+        scale_y_continuous(labels = scales::label_comma()) +
+        labs(
+          x = "Distance to nearest abandoned parcel",
+          y = "Number of recorded crimes"
+        ) +
+        theme_minimal() +
+        theme(
+          axis.text.x = element_text(angle = 45, hjust = 1)
         )
     })
 
